@@ -1,0 +1,7 @@
+{
+  "name": "IOE K5 Exam Prep - AI Powered",
+  "description": "A high-performance React application for IOE English exam preparation, featuring 200 practice questions, audio playback, and AI-driven explanations.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

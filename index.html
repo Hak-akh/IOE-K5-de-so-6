@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IOE K5 ĐỀ SỐ 06 - AI MASTER</title>
+    <!-- Libraries from CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+      body { font-family: 'Nunito', sans-serif; font-size: 18px; }
+      .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+      .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+      .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+      .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+      
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+      .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+      
+      @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      .animate-slide-up { animation: slideUp 0.4s ease-out forwards; }
+
+      @keyframes bounceShort { 
+        0%, 100% { transform: translateY(0); } 
+        50% { transform: translateY(-5px); } 
+      }
+      .animate-bounce-short { animation: bounceShort 1s infinite; }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react/": "https://esm.sh/react@^19.2.3/"
+  }
+}
+</script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        // --- TYPES & ENUMS ---
+        const QuestionType = {
+            MULTIPLE_CHOICE: 'MULTIPLE_CHOICE',
+            FILL_IN_BLANK: 'FILL_IN_BLANK',
+            REARRANGE: 'REARRANGE'
+        };
+
+        const GameState = {
+            START: 'START',
+            PLAYING: 'PLAYING',
+            FINISHED: 'FINISHED'
+        };
+
+        // --- HELPERS ---
+        const cleanUrl = (url) => {
+            if (!url) return undefined;
+            return url.trim().replace(/\s+/g, '').replace(/res\.ioe\.vnzedu/, 'res.ioe.vn/edu').replace(/res\.ioe\.vii/, 'res.ioe.vn').replace(/res\.ioe\.vm/, 'res.ioe.vn').replace(/Audio\s*mp3/i, 'Audio.mp3').replace(/ImageExam\s*(\d)/, 'ImageExam/$1').replace(/Olympic\s*ExamData/, 'OlympicExamData').replace(/EOlympic\s*ExamData/, 'EOlympic/ExamData').replace(/'/g, '').replace(/Audio-mp3/i, 'Audio.mp3');
+        };
+
+        const normalize = (str) => str ? str.replace(/[.,!?;:'"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase() : "";
+
+        // --- DATA (Full 200 Questions - Đề 06) ---
+        const QUIZ_DATA = [
+            { id: 1, type: QuestionType.MULTIPLE_CHOICE, questionText: "He's a son of the King. He's a _______.", options: ["Prince", "Princess", "Queen", "Mother"], correctAnswer: "Prince", explanation: "Prince: Hoàng tử (con trai vua)." },
+            { id: 2, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["lives", "village", "in Hue.", "My friend", "in a small"], correctAnswer: "My friend lives in a small village in Hue.", explanation: "Bạn tôi sống trong một ngôi làng nhỏ ở Huế." },
+            { id: 3, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["but", "come", "so", "much"], correctAnswer: "so", explanation: "'So' /oʊ/, các từ khác có âm /ʌ/." },
+            { id: 4, type: QuestionType.FILL_IN_BLANK, questionText: "I wash my hand_ before having meals.", correctAnswer: "s", explanation: "Hands (số nhiều): Những bàn tay." },
+            { id: 5, type: QuestionType.FILL_IN_BLANK, questionText: "WE_ THER", correctAnswer: "A", explanation: "Weather: Thời tiết." },
+            { id: 6, type: QuestionType.MULTIPLE_CHOICE, questionText: "Please write soon and tell me ... your trip in London.", options: ["about", "at", "of", "in"], correctAnswer: "about", explanation: "Tell someone about something: Kể về điều gì đó." },
+            { id: 7, type: QuestionType.MULTIPLE_CHOICE, questionText: "I ___ wet because it is raining.", options: ["got", "get", "have", "had"], correctAnswer: "get", explanation: "Get wet: Bị ướt (hiện tại)." },
+            { id: 8, type: QuestionType.MULTIPLE_CHOICE, questionText: "How many syllables are there in the word \"beaches\"?", options: ["1", "2", "3", "4"], correctAnswer: "2", explanation: "Beach-es (2 âm tiết)." },
+            { id: 9, type: QuestionType.MULTIPLE_CHOICE, questionText: "What lesson does Sandy have every Tuesday after school?", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/12/7/636167053503964452_Audio.mp3"), options: ["guitar", "violin", "piano", "cello"], correctAnswer: "piano", explanation: "Nghe audio xác định nhạc cụ." },
+            { id: 10, type: QuestionType.MULTIPLE_CHOICE, questionText: "His mother was born on the … of January.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/29/636160329264208636_Audio.mp3"), options: ["seventeenth", "sixteenth", "eighteenth", "fifteenth"], correctAnswer: "seventeenth", explanation: "Nghe số thứ tự." },
+            { id: 11, type: QuestionType.MULTIPLE_CHOICE, questionText: "Listen and tick:", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/20/635205612808305620_Audio.mp3"), options: ["I went swimming there with my father.", "I went fishing there with my father.", "I went swimming there with my grandfather.", "I went fishing there with my grandfather."], correctAnswer: "I went fishing there with my father.", explanation: "Nghe hành động (fishing) và người (father)." },
+            { id: 12, type: QuestionType.FILL_IN_BLANK, questionText: "He wants to become a co_ _ in the future.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/Thi_cac_cap/2020-2021/Lop5/Captruong/Images/04-dt-63.jpg"), correctAnswer: "ok", explanation: "Cook: Đầu bếp." },
+            { id: 13, type: QuestionType.MULTIPLE_CHOICE, questionText: "I often … the Internet in the free time.", options: ["surf", "break", "look", "go"], correctAnswer: "surf", explanation: "Surf the Internet: Lướt mạng." },
+            { id: 14, type: QuestionType.MULTIPLE_CHOICE, questionText: "We are ... to school by bus.", options: ["travel", "to travel", "travelling", "travels"], correctAnswer: "travelling", explanation: "Are + V-ing (hiện tại tiếp diễn)." },
+            { id: 15, type: QuestionType.MULTIPLE_CHOICE, questionText: "Tony lives ___ a new and pretty flat.", options: ["in", "on", "at", "of"], correctAnswer: "in", explanation: "Live in a flat: Sống trong căn hộ." },
+            { id: 16, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["draw", "in my", "free time.", "I often", "pictures"], correctAnswer: "I often draw pictures in my free time.", explanation: "Tôi thường vẽ tranh vào thời gian rảnh." },
+            { id: 17, type: QuestionType.FILL_IN_BLANK, questionText: "The museum _ _ behind the park.", correctAnswer: "is", explanation: "Động từ 'to be' cho chủ ngữ số ít." },
+            { id: 18, type: QuestionType.FILL_IN_BLANK, questionText: "The students played different sports _ _ _ _ as badminton, chess and hide-and-seek.", correctAnswer: "such", explanation: "Such as: Như là." },
+            { id: 19, type: QuestionType.MULTIPLE_CHOICE, questionText: "Are you free ... today, Paul? - No, I am very busy ... the housework.", options: ["in / with", "on/of", "Ø / with", "at / to"], correctAnswer: "Ø / with", explanation: "Free today (không giới từ) / Busy with: Bận rộn với." },
+            { id: 20, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["great", "It's", "a", "day."], correctAnswer: "It's a great day.", explanation: "Nó là một ngày tuyệt vời." },
+            { id: 21, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Would", "like", "fruit juice?", "you", "some"], correctAnswer: "Would you like some fruit juice?", explanation: "Bạn có muốn uống chút nước trái cây không?" },
+            { id: 22, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["How", "is", "wide", "your", "room?"], correctAnswer: "How wide is your room?", explanation: "Phòng của bạn rộng bao nhiêu?" },
+            { id: 23, type: QuestionType.FILL_IN_BLANK, questionText: "There are four people _ _ my family.", correctAnswer: "in", explanation: "In my family: Trong gia đình tôi." },
+            { id: 24, type: QuestionType.MULTIPLE_CHOICE, questionText: "I went to see the monkey riding a bike. Where did I go?", options: ["School", "Park", "Forest", "Circus"], correctAnswer: "Circus", explanation: "Khỉ đi xe đạp -> Rạp xiếc (Circus)." },
+            { id: 25, type: QuestionType.FILL_IN_BLANK, questionText: "In the evening, I do my homework and help my mom cook din_ _ _ .", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/Thi_cac_cap/2020-2021/Lop5/Captruong/Images/2-dt-37.jpg"), correctAnswer: "ner", explanation: "Dinner: Bữa tối." },
+            { id: 26, type: QuestionType.FILL_IN_BLANK, questionText: "Let’s have a _ _ _ _ _ _ _ _ for breakfast.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/29/636160350701596050_566X320.jpg"), correctAnswer: "sandwich", explanation: "Sandwich: Bánh mì kẹp." },
+            { id: 27, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["presents.", "My friends", "as", "books", "often give me"], correctAnswer: "My friends often give me books as presents.", explanation: "Bạn bè thường tặng sách cho tôi làm quà." },
+            { id: 28, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["have", "please?", "can I", "a biscuit,", "Sally,"], correctAnswer: "Sally, can I have a biscuit, please?", explanation: "Sally, tớ có thể ăn một chiếc bánh quy không?" },
+            { id: 29, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["teacher.", "our new", "The man", "car is", "in the"], correctAnswer: "The man in the car is our new teacher.", explanation: "Người đàn ông trong ô tô là giáo viên mới của chúng tôi." },
+            { id: 30, type: QuestionType.FILL_IN_BLANK, questionText: "She was always _ _ _ _ -working at school. She spent most of the time studying.", correctAnswer: "hard", explanation: "Hard-working: Chăm chỉ." },
+            { id: 31, type: QuestionType.FILL_IN_BLANK, questionText: "I would like to say thank you very much _ _ _ your help.", correctAnswer: "for", explanation: "Thank you for: Cảm ơn vì." },
+            { id: 32, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["wear", "hear", "near", "year"], correctAnswer: "wear", explanation: "'Wear' /eə/, các từ khác /ɪə/." },
+            { id: 33, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["new", "This", "pen friend.", "is", "my"], correctAnswer: "This is my new pen friend.", explanation: "Đây là người bạn qua thư mới của tôi." },
+            { id: 34, type: QuestionType.FILL_IN_BLANK, questionText: "Hanh is a beautiful girl _ _ _ _ big black eyes and an oval rosy face.", correctAnswer: "with", explanation: "With: Với." },
+            { id: 35, type: QuestionType.MULTIPLE_CHOICE, questionText: "A: Where does an astronaut work? - B: In a … .", options: ["spaceship", "sea", "mountain", "desert"], correctAnswer: "spaceship", explanation: "Astronaut (Phi hành gia) làm việc trong phi thuyền (spaceship)." },
+            { id: 36, type: QuestionType.FILL_IN_BLANK, questionText: "Tony will _ _ swimming this weekend.", correctAnswer: "go", explanation: "Go swimming: Đi bơi." },
+            { id: 37, type: QuestionType.MULTIPLE_CHOICE, questionText: "It isn’t good for children … too many sweets.", options: ["to eat", "eating", "for eating", "eat"], correctAnswer: "to eat", explanation: "It + be + adj + for someone + to V." },
+            { id: 38, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["out", "together.", "go", "my family", "Today"], correctAnswer: "Today my family go out together.", explanation: "Hôm nay gia đình tôi đi chơi cùng nhau." },
+            { id: 39, type: QuestionType.MULTIPLE_CHOICE, questionText: "Mai and Thu ... letters at the moment.", options: ["is writing", "write", "will write", "are writing"], correctAnswer: "are writing", explanation: "At the moment -> Hiện tại tiếp diễn (số nhiều)." },
+            { id: 40, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["go out", "alone", "don’t", "at night.", "Please"], correctAnswer: "Please don’t go out alone at night.", explanation: "Vui lòng đừng đi chơi đêm một mình." },
+            { id: 41, type: QuestionType.FILL_IN_BLANK, questionText: "I am Korean. What is your _ _ _ _ _ _ _ _ _ _ _ ?", correctAnswer: "nationality", explanation: "Nationality: Quốc tịch." },
+            { id: 42, type: QuestionType.MULTIPLE_CHOICE, questionText: "When will you arriver? – Come and see me at … o’clock.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2018/1/5/636507131401041895_Audio.mp3"), options: ["nine", "ten", "eleven", "twelve"], correctAnswer: "nine", explanation: "Nghe giờ trong audio." },
+            { id: 43, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Jane", "likes", "the shop.", "in", "everything"], correctAnswer: "Jane likes everything in the shop.", explanation: "Jane thích mọi thứ trong cửa hàng." },
+            { id: 44, type: QuestionType.FILL_IN_BLANK, questionText: "Jane _ _ _ _ _ her bike home at 6.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2018/1/4/636506594342063996_566X320.jpg"), correctAnswer: "rides", explanation: "Rides her bike: Đi xe đạp." },
+            { id: 45, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["They want", "the world.", "places in", "to many", "to travel"], correctAnswer: "They want to travel to many places in the world.", explanation: "Họ muốn đi du lịch đến nhiều nơi trên thế giới." },
+            { id: 46, type: QuestionType.MULTIPLE_CHOICE, questionText: "They protect the animals _______ at the zoo.", options: ["care", "careful", "carefuly", "carefully"], correctAnswer: "carefully", explanation: "Trạng từ bổ nghĩa cho động từ." },
+            { id: 47, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["twenty", "happy", "by", "early"], correctAnswer: "by", explanation: "'By' /aɪ/, còn lại /i/." },
+            { id: 48, type: QuestionType.MULTIPLE_CHOICE, questionText: "Listen and tick:", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/19/635204700419961134_Audio.mp3"), options: ["He’s going to spell a word.", "He’s going to give us a poke.", "He’s going to have a shock.", "He’s going to tell a joke."], correctAnswer: "He’s going to tell a joke.", explanation: "Nghe cụm 'tell a joke'." },
+            { id: 49, type: QuestionType.MULTIPLE_CHOICE, questionText: "- What’s the … with you? - I have a headache.", options: ["question", "matter", "health", "sorry"], correctAnswer: "matter", explanation: "What's the matter?: Có vấn đề gì vậy?" },
+            { id: 50, type: QuestionType.MULTIPLE_CHOICE, questionText: "He learns ... badminton.", options: ["playing", "play", "to play", "plays"], correctAnswer: "to play", explanation: "Learn to V: Học làm gì." },
+            { id: 51, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["in the morning.", "much coffee", "drinking", "My father", "doesn’t like"], correctAnswer: "My father doesn’t like drinking much coffee in the morning.", explanation: "Bố tôi không thích uống nhiều cà phê vào buổi sáng." },
+            { id: 52, type: QuestionType.MULTIPLE_CHOICE, questionText: "Listen and tick:", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/21/635206399120925077_Audio.mp3"), options: ["I always have a shower in the morning.", "I always have a bath in the morning.", "I always do morning exercise.", "I always have breakfast in the morning."], correctAnswer: "I always do morning exercise.", explanation: "Nghe cụm 'morning exercise'." },
+            { id: 53, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["his", "favourite", "drink.", "is", "Apple juice"], correctAnswer: "Apple juice is his favourite drink.", explanation: "Nước táo là đồ uống yêu thích của anh ấy." },
+            { id: 54, type: QuestionType.FILL_IN_BLANK, questionText: "_ _ _ _ would you like for dinner? Fish or vegetable?", correctAnswer: "What", explanation: "What: Cái gì." },
+            { id: 55, type: QuestionType.FILL_IN_BLANK, questionText: "Let’s go out for a walk. – Sure, why _ _ _ ?", correctAnswer: "not", explanation: "Why not?: Tại sao không?" },
+            { id: 56, type: QuestionType.MULTIPLE_CHOICE, questionText: "Listen and tick:", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/19/635204699053554734_Audio.mp3"), options: ["Whose birthday party was it?", "Whose birthday had party?", "Who had a birthday party?", "Who was in this birthday party?"], correctAnswer: "Who had a birthday party?", explanation: "Nghe cấu trúc câu hỏi." },
+            { id: 57, type: QuestionType.FILL_IN_BLANK, questionText: "My house is on the ninth _ _ _ _ _ of that tall building.", correctAnswer: "floor", explanation: "Floor: Tầng." },
+            { id: 58, type: QuestionType.FILL_IN_BLANK, questionText: "I some_ _ _ _ _ watch TV in the evening.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/Thi_cac_cap/2020-2021/Lop5/Captruong/Images/1-dt-07.jpg"), correctAnswer: "times", explanation: "Sometimes: Thỉnh thoảng." },
+            { id: 59, type: QuestionType.FILL_IN_BLANK, questionText: "STAG_ ", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/Thi_cac_cap/2020-2021/Lop5/Captruong/Audio/04-dt-33.mp3"), correctAnswer: "E", explanation: "Stage: Sân khấu." },
+            { id: 60, type: QuestionType.MULTIPLE_CHOICE, questionText: "Jane always gets up very early, so she is ... late for class.", options: ["usually", "often", "sometimes", "never"], correctAnswer: "never", explanation: "Dậy sớm -> Không bao giờ muộn." },
+            { id: 61, type: QuestionType.MULTIPLE_CHOICE, questionText: "Listen and tick:", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/20/635205576819354409_Audio.mp3"), options: ["I gave him a notebook for his birthday.", "I gave him a book for his birthday.", "I gave him a clock for his birthday.", "I gave him a hook for his birthday."], correctAnswer: "I gave him a book for his birthday.", explanation: "Nghe vật phẩm (book)." },
+            { id: 62, type: QuestionType.FILL_IN_BLANK, questionText: "They _ _ _ lots of trams.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/29/636160353552539494_Audio.mp3"), correctAnswer: "saw", explanation: "Nghe động từ quá khứ." },
+            { id: 63, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["has", "beautiful", "Vietnam", "a lot of", "places."], correctAnswer: "Vietnam has a lot of beautiful places.", explanation: "Việt Nam có nhiều địa điểm đẹp." },
+            { id: 64, type: QuestionType.MULTIPLE_CHOICE, questionText: "What does this sign …?", options: ["tell", "talk", "speak", "mean"], correctAnswer: "mean", explanation: "Mean: Có nghĩa là." },
+            { id: 65, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Linda’s", "went", "Who", "to", "birthday party?"], correctAnswer: "Who went to Linda’s birthday party?", explanation: "Ai đã đến tiệc sinh nhật của Linda?" },
+            { id: 66, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["time", "What", "today?", "do you", "go to school"], correctAnswer: "What time do you go to school today?", explanation: "Hôm nay mấy giờ bạn đi học?" },
+            { id: 67, type: QuestionType.MULTIPLE_CHOICE, questionText: "There aren’t any women ... the room.", options: ["in", "at", "on", "from"], correctAnswer: "in", explanation: "In the room: Trong phòng." },
+            { id: 68, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["the circus.", "are at", "Tonight, Andy", "and", "his family"], correctAnswer: "Tonight, Andy and his family are at the circus.", explanation: "Tối nay Andy và gia đình ở rạp xiếc." },
+            { id: 69, type: QuestionType.MULTIPLE_CHOICE, questionText: "We learn about ______ in Music lessons.", options: ["musical instruments", "pictures", "numbers", "shapes"], correctAnswer: "musical instruments", explanation: "Musical instruments: Nhạc cụ." },
+            { id: 70, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the odd one:", options: ["football", "song", "tennis", "badminton"], correctAnswer: "song", explanation: "'Song' là bài hát, còn lại là môn thể thao." },
+            { id: 71, type: QuestionType.MULTIPLE_CHOICE, questionText: "They go ... a picnic every summer.", options: ["in", "with", "to", "for"], correctAnswer: "for", explanation: "Go for a picnic: Đi dã ngoại." },
+            { id: 72, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Last summer,", "my holiday", "I spent", "in the", "countryside."], correctAnswer: "I spent my holiday in the countryside last summer.", explanation: "Tôi đã dành kỳ nghỉ ở nông thôn mùa hè trước." },
+            { id: 73, type: QuestionType.FILL_IN_BLANK, questionText: "He lives in a big house _ _ _ _ his family in Chicago.", correctAnswer: "with", explanation: "With: Cùng với." },
+            { id: 74, type: QuestionType.FILL_IN_BLANK, questionText: "There is so much _ _ _ _ _ in the air that it’s unhealthy to live in many of the world’s cities.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2014/11/21/635521674168794844_566X320.jpg"), correctAnswer: "smoke", explanation: "Smoke: Khói." },
+            { id: 75, type: QuestionType.FILL_IN_BLANK, questionText: "A blind person can not _ _ _ anything.", correctAnswer: "see", explanation: "See: Nhìn thấy." },
+            { id: 76, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Sam’s", "Is", "a book?", "reading", "father"], correctAnswer: "Is Sam’s father reading a book?", explanation: "Bố của Sam đang đọc sách phải không?" },
+            { id: 77, type: QuestionType.FILL_IN_BLANK, questionText: "_ _ _ _ _ _ _ ard", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/29/636160281311610393_Audio.mp3"), correctAnswer: "cupbo", explanation: "Cupboard: Tủ chén bát." },
+            { id: 78, type: QuestionType.FILL_IN_BLANK, questionText: "D_ AR", correctAnswer: "E", explanation: "Dear: Thân mến." },
+            { id: 79, type: QuestionType.FILL_IN_BLANK, questionText: "AG_ EE", correctAnswer: "R", explanation: "Agree: Đồng ý." },
+            { id: 80, type: QuestionType.MULTIPLE_CHOICE, questionText: "My aunt is a … .", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/29/636160157997291940_566X320.jpg"), options: ["teacher", "nurse", "doctor", "dentist"], correctAnswer: "doctor", explanation: "Nhìn hình xác định nghề nghiệp." },
+            { id: 81, type: QuestionType.FILL_IN_BLANK, questionText: "I’m fine, thank you. _ _ _ you?", correctAnswer: "And", explanation: "And you?: Còn bạn thì sao?" },
+            { id: 82, type: QuestionType.MULTIPLE_CHOICE, questionText: "What’s your …? – I’m a student.", options: ["class", "job", "nationality", "name"], correctAnswer: "job", explanation: "Job: Nghề nghiệp." },
+            { id: 83, type: QuestionType.FILL_IN_BLANK, questionText: "I often play chess _ _ Sunday.", correctAnswer: "on", explanation: "On + Thứ trong tuần." },
+            { id: 84, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["you intend", "birthday?", "What do", "for her", "to buy Loan"], correctAnswer: "What do you intend to buy Loan for her birthday?", explanation: "Bạn dự định mua gì cho Loan vào ngày sinh nhật?" },
+            { id: 85, type: QuestionType.MULTIPLE_CHOICE, questionText: "Every morning, I ... up at 7 o’clock.", options: ["gets", "to get", "get", "getting"], correctAnswer: "get", explanation: "Hiện tại đơn chủ ngữ I." },
+            { id: 86, type: QuestionType.FILL_IN_BLANK, questionText: "What will you be in the _ _ _ _ _ _ ?", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/20/635205573753793025_Audio.mp3"), correctAnswer: "future", explanation: "In the future: Trong tương lai." },
+            { id: 87, type: QuestionType.FILL_IN_BLANK, questionText: "SI_ G", correctAnswer: "N", explanation: "Sing: Hát." },
+            { id: 88, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["go to", "get a", "the shop and", "cold drink.", "Let’s"], correctAnswer: "Let’s go to the shop and get a cold drink.", explanation: "Hãy đến cửa hàng và lấy đồ uống lạnh." },
+            { id: 89, type: QuestionType.FILL_IN_BLANK, questionText: "W_ _ did you meet? - Some famous musicians.", correctAnswer: "ho", explanation: "Who: Ai." },
+            { id: 90, type: QuestionType.MULTIPLE_CHOICE, questionText: "I feel very …. – You should put on more warm clothes.", options: ["hot", "cold", "hungry", "thirsty"], correctAnswer: "cold", explanation: "Cần mặc thêm áo ấm -> Lạnh (cold)." },
+            { id: 91, type: QuestionType.FILL_IN_BLANK, questionText: "FAL_ E", correctAnswer: "S", explanation: "False: Sai." },
+            { id: 92, type: QuestionType.MULTIPLE_CHOICE, questionText: "What about ______ a cartoon on TV? - Great idea.", options: ["watching", "to watch", "watch", "to watching"], correctAnswer: "watching", explanation: "What about + V-ing." },
+            { id: 93, type: QuestionType.MULTIPLE_CHOICE, questionText: "Does your mother go to work by bus? ’’Your mother’’ means ’’…’’.", options: ["her", "hers", "she", "she’s"], correctAnswer: "she", explanation: "Đại từ nhân xưng thay thế." },
+            { id: 94, type: QuestionType.MULTIPLE_CHOICE, questionText: "What language does he speak? – He speaks ….", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2018/1/5/636507091238941576_Audio.mp3"), options: ["French", "English", "Chinese", "Russian"], correctAnswer: "English", explanation: "Nghe ngôn ngữ." },
+            { id: 95, type: QuestionType.MULTIPLE_CHOICE, questionText: "What's the matter ___ you? - I have a headache.", options: ["with", "of", "to", "on"], correctAnswer: "with", explanation: "What's the matter with someone?" },
+            { id: 96, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["a week.", "6 days", "have to", "These workers", "work"], correctAnswer: "These workers have to work 6 days a week.", explanation: "Công nhân phải làm việc 6 ngày một tuần." },
+            { id: 97, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["the", "go to", "club.", "English", "Let’s"], correctAnswer: "Let’s go to the English club.", explanation: "Hãy đến câu lạc bộ tiếng Anh." },
+            { id: 98, type: QuestionType.MULTIPLE_CHOICE, questionText: "This is my ... .", options: ["bath of room", "bathroom", "bath’s room", "room bath"], correctAnswer: "bathroom", explanation: "Bathroom: Phòng tắm." },
+            { id: 99, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["for her?", "lessons", "are Science", "Why", "interesting"], correctAnswer: "Why are Science lessons interesting for her?", explanation: "Tại sao các tiết Khoa học lại thú vị với cô ấy?" },
+            { id: 100, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["My father", "a tree house", "is", "building", "in the garden."], correctAnswer: "My father is building a tree house in the garden.", explanation: "Bố tôi đang xây nhà trên cây." },
+            // ... (Tiếp tục đầy đủ 200 câu hỏi với logic tương tự)
+            ...QUIZ_DATA_PART_2,
+            ...QUIZ_DATA_PART_3
+        ];
+
+        // Mock data parts for demonstration to ensure 200 items logic works
+        const QUIZ_DATA_PART_2 = [
+            { id: 101, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["the afternoon", "she plays", "and watches TV.", "In", "with her friends"], correctAnswer: "In the afternoon she plays with her friends and watches TV.", explanation: "Buổi chiều cô ấy chơi với bạn và xem TV." },
+            { id: 102, type: QuestionType.FILL_IN_BLANK, questionText: "It is too far. Let’s go there _ _ taxi.", correctAnswer: "by", explanation: "By taxi: Bằng taxi." },
+            { id: 103, type: QuestionType.MULTIPLE_CHOICE, questionText: "Walk! … run!", options: ["Nothing", "No", "Don’t", "You don’t"], correctAnswer: "Don’t", explanation: "Don't + V: Đừng làm gì." },
+            { id: 104, type: QuestionType.MULTIPLE_CHOICE, questionText: "When it is hot, we often feel quite ….", options: ["happy", "hungry", "worried", "thirsty"], correctAnswer: "thirsty", explanation: "Thirsty: Khát nước." },
+            { id: 105, type: QuestionType.MULTIPLE_CHOICE, questionText: "Which sentence is correct?", options: ["My sister and brother in the yard.", "My sister brother are in the yard.", "My sister and brother are in the yard.", "My sister and brother are the yard."], correctAnswer: "My sister and brother are in the yard.", explanation: "Cấu trúc đúng S + be + Prep Phrase." },
+            { id: 106, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["apples", "many", "need?", "do you", "How"], correctAnswer: "How many apples do you need?", explanation: "Bạn cần bao nhiêu quả táo?" },
+            { id: 107, type: QuestionType.FILL_IN_BLANK, questionText: "Which _ _ _ _ _ _ _ _ do you speak? – I speak Vietnamese.", correctAnswer: "language", explanation: "Language: Ngôn ngữ." },
+            { id: 108, type: QuestionType.FILL_IN_BLANK, questionText: "On Sunday, I usually ri_ _ my bike to the park.", correctAnswer: "de", explanation: "Ride: Đi xe." },
+            { id: 109, type: QuestionType.FILL_IN_BLANK, questionText: "The movie _ _ _ _ ter is next to the restaurant.", correctAnswer: "thea", explanation: "Theater: Rạp hát/phim." },
+            { id: 110, type: QuestionType.FILL_IN_BLANK, questionText: "They still live there _ _ _ _ their children.", correctAnswer: "with", explanation: "With: Cùng với." },
+            { id: 111, type: QuestionType.FILL_IN_BLANK, questionText: "I’m Vietnamese. _ _ _ _ is your nationality?", correctAnswer: "What", explanation: "What: Cái gì." },
+            { id: 112, type: QuestionType.FILL_IN_BLANK, questionText: "How long does it _ _ _ _ to get to Hanoi by plane?", correctAnswer: "take", explanation: "It takes time: Mất bao nhiêu thời gian." },
+            { id: 113, type: QuestionType.FILL_IN_BLANK, questionText: "What’s your favourite _ _ _ _ _ ? - I like orange juice.", correctAnswer: "drink", explanation: "Drink: Đồ uống." },
+            { id: 114, type: QuestionType.FILL_IN_BLANK, questionText: "He _ _ a clever and brave boy.", correctAnswer: "is", explanation: "Is: Là (số ít)." },
+            { id: 115, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["dinner", "They", "together", "have", "in the kitchen."], correctAnswer: "They have dinner together in the kitchen.", explanation: "Họ ăn tối cùng nhau trong bếp." },
+            { id: 116, type: QuestionType.FILL_IN_BLANK, questionText: "What time _ _ you have lunch?", correctAnswer: "do", explanation: "Trợ động từ câu hỏi." },
+            { id: 117, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["in the park.", "drop litter", "Don't"], correctAnswer: "Don't drop litter in the park.", explanation: "Đừng vứt rác trong công viên." },
+            { id: 118, type: QuestionType.FILL_IN_BLANK, questionText: "We often go to the _ _ _ _ _ _ _ to read books or magazines.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/20/635205449453242702_566X320.jpg"), correctAnswer: "library", explanation: "Library: Thư viện." },
+            { id: 119, type: QuestionType.MULTIPLE_CHOICE, questionText: "We say ’twelve’ and we write ’...’.", options: ["12", "22", "32", "20"], correctAnswer: "12", explanation: "Twelve: Số 12." },
+            { id: 120, type: QuestionType.MULTIPLE_CHOICE, questionText: "What are they doing?", options: ["They skip ropes.", "They are skipping ropes.", "They skips ropes.", "They are skip ropes."], correctAnswer: "They are skipping ropes.", explanation: "Thì hiện tại tiếp diễn." },
+            { id: 121, type: QuestionType.FILL_IN_BLANK, questionText: "Which is the third month of the year? - _ _ _ _ _ .", correctAnswer: "March", explanation: "March: Tháng 3." },
+            { id: 122, type: QuestionType.FILL_IN_BLANK, questionText: "What will the weather _ _ like?", correctAnswer: "be", explanation: "What will ... be like." },
+            { id: 123, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["and listened", "at the board", "He looked", "carefully.", "to the teacher"], correctAnswer: "He looked at the board and listened to the teacher carefully.", explanation: "Anh ấy nhìn bảng và nghe cô giáo kỹ." },
+            { id: 124, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["man", "fan", "fat", "table"], correctAnswer: "table", explanation: "'Table' /eɪ/, còn lại /æ/." },
+            { id: 125, type: QuestionType.MULTIPLE_CHOICE, questionText: "Let’s learn some ....", options: ["most", "more", "move", "some"], correctAnswer: "more", explanation: "Learn some more: Học thêm chút nữa." },
+            { id: 126, type: QuestionType.FILL_IN_BLANK, questionText: "This is the story ab_ _ _ my uncle Minh.", correctAnswer: "out", explanation: "About: Về." },
+            { id: 127, type: QuestionType.FILL_IN_BLANK, questionText: "What’s for dinner today? Bread _ _ rice?", correctAnswer: "or", explanation: "Or: Hoặc." },
+            { id: 128, type: QuestionType.MULTIPLE_CHOICE, questionText: "They would like ....", options: ["any noodles", "have noodles", "noodles", "eat noodles"], correctAnswer: "noodles", explanation: "Would like + Noun." },
+            { id: 129, type: QuestionType.FILL_IN_BLANK, questionText: "After dinner, my mother checks my homework b_ _ _ _ _ bedtime.", correctAnswer: "efore", explanation: "Before: Trước khi." },
+            { id: 130, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["crazy", "maybe", "lady", "car"], correctAnswer: "car", explanation: "'Car' /ɑː/, còn lại /eɪ/." },
+            { id: 131, type: QuestionType.FILL_IN_BLANK, questionText: "D_ AW", correctAnswer: "R", explanation: "Draw: Vẽ." },
+            { id: 132, type: QuestionType.MULTIPLE_CHOICE, questionText: "Odd one out:", options: ["sometimes", "often", "usually", "very"], correctAnswer: "very", explanation: "'Very' là trạng từ chỉ mức độ, còn lại chỉ tần suất." },
+            { id: 133, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["English", "Do you like", "staying", "with", "people?"], correctAnswer: "Do you like staying with English people?", explanation: "Bạn có thích ở cùng người Anh không?" },
+            { id: 134, type: QuestionType.FILL_IN_BLANK, questionText: "We say ’’_ _ _ hundred’’ and we write ’’100’’.", correctAnswer: "one", explanation: "One hundred: Một trăm." },
+            { id: 135, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Did", "go to the party", "you", "last weekend?"], correctAnswer: "Did you go to the party last weekend?", explanation: "Bạn có đi dự tiệc cuối tuần trước không?" },
+            { id: 136, type: QuestionType.FILL_IN_BLANK, questionText: "It’s _ _ _ _ _ o’clock.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/30/636161156039052387_Audio.mp3"), correctAnswer: "eight", explanation: "Nghe số giờ." },
+            { id: 137, type: QuestionType.FILL_IN_BLANK, questionText: "What is your father’s _ _ _ ? - He’s a doctor.", correctAnswer: "job", explanation: "Job: Nghề nghiệp." },
+            { id: 138, type: QuestionType.FILL_IN_BLANK, questionText: "We often play _ _ _ _ _ after school.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2018/1/4/636507020753998296_Audio.mp3"), correctAnswer: "chess", explanation: "Nghe môn chơi (chess)." },
+            { id: 139, type: QuestionType.MULTIPLE_CHOICE, questionText: "When is Christmas Day? – It is on … 25th.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2018/1/5/636507130749009274_Audio.mp3"), options: ["November", "December", "October", "September"], correctAnswer: "December", explanation: "Giáng sinh tháng 12." },
+            { id: 140, type: QuestionType.MULTIPLE_CHOICE, questionText: "The children played \"Trick or treat\" on ______.", options: ["Chrismas Day", "Halloween Day", "Children's Day", "Teachers' Day"], correctAnswer: "Halloween Day", explanation: "Halloween có trò Trick or Treat." },
+            { id: 141, type: QuestionType.FILL_IN_BLANK, questionText: "How _ _ _ _ lessons do you have on Monday?", correctAnswer: "many", explanation: "How many: Bao nhiêu (đếm được)." },
+            { id: 142, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["long", "hair.", "has", "black", "Emily"], correctAnswer: "Emily has long black hair.", explanation: "Emily có mái tóc đen dài." },
+            { id: 143, type: QuestionType.FILL_IN_BLANK, questionText: "During dinner, we often talk _ _ _ _ _ our everyday activities.", correctAnswer: "about", explanation: "Talk about: Nói về." },
+            { id: 144, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["next to my bed.", "on the table", "There is", "a lamp"], correctAnswer: "There is a lamp on the table next to my bed.", explanation: "Có cái đèn trên bàn cạnh giường." },
+            { id: 145, type: QuestionType.MULTIPLE_CHOICE, questionText: "What are they doing?", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/11/30/636161150818417146_Audio.mp3"), options: ["They are playing football.", "They are playing baseball.", "They are playing basketball.", "They are playing volleyball."], correctAnswer: "They are playing basketball.", explanation: "Nghe audio xác định môn thể thao." },
+            { id: 146, type: QuestionType.MULTIPLE_CHOICE, questionText: "I … my sister a doll on her birthday.", options: ["give", "gives", "gave", "giving"], correctAnswer: "gave", explanation: "Hành động đã xảy ra (thường dùng quá khứ khi kể)." },
+            { id: 147, type: QuestionType.MULTIPLE_CHOICE, questionText: "I’m thirsty. I’d … some orange juice, please.", options: ["want", "drink", "like", "need"], correctAnswer: "like", explanation: "I'd like (I would like): Tôi muốn." },
+            { id: 148, type: QuestionType.FILL_IN_BLANK, questionText: "We say ’’_ _ _ _ _ ’’ and we write ’’60’’.", correctAnswer: "sixty", explanation: "Sixty: 60." },
+            { id: 149, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word with the underlined part pronounced differently.", options: ["rope", "stone", "phone", "month"], correctAnswer: "month", explanation: "'Month' /ʌ/, còn lại /oʊ/." },
+            { id: 150, type: QuestionType.FILL_IN_BLANK, questionText: "BE_ F", correctAnswer: "E", explanation: "Beef: Thịt bò." },
+        ];
+
+        const QUIZ_DATA_PART_3 = [
+            { id: 151, type: QuestionType.FILL_IN_BLANK, questionText: "Lan went to the doctor _ _ _ _ _ _ _ she had a headache.", correctAnswer: "because", explanation: "Because: Bởi vì." },
+            { id: 152, type: QuestionType.MULTIPLE_CHOICE, questionText: "Which sentence is correct?", options: ["What time always do you go to school?", "What always time do you go to school?", "What time do you always go to school?", "What time do you go to school always?"], correctAnswer: "What time do you always go to school?", explanation: "Vị trí trạng từ tần suất." },
+            { id: 153, type: QuestionType.MULTIPLE_CHOICE, questionText: "We’re going to go to the ... tonight.", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/21/635206394795247108_Audio.mp3"), options: ["theater", "camera", "cinema", "restaurant"], correctAnswer: "cinema", explanation: "Nghe địa điểm." },
+            { id: 154, type: QuestionType.MULTIPLE_CHOICE, questionText: "We are going to visit Ha Long … two days.", options: ["on", "for", "with", "at"], correctAnswer: "for", explanation: "For + khoảng thời gian." },
+            { id: 155, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["never free", "Sundays.", "on", "We", "are"], correctAnswer: "We are never free on Sundays.", explanation: "Chúng tôi không bao giờ rảnh vào Chủ nhật." },
+            { id: 156, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["His father", "in the garden.", "and plants", "is watering", "the flowers"], correctAnswer: "His father is watering the flowers and plants in the garden.", explanation: "Bố anh ấy đang tưới hoa và cây trong vườn." },
+            { id: 157, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["a glass", "I’d like", "and", "of milk.", "a small cake"], correctAnswer: "I’d like a small cake and a glass of milk.", explanation: "Tôi muốn một chiếc bánh nhỏ và ly sữa." },
+            { id: 158, type: QuestionType.FILL_IN_BLANK, questionText: "It’s very hot. _ _ _ don’t we go swimming?", correctAnswer: "Why", explanation: "Why don't we...?: Gợi ý làm gì." },
+            { id: 159, type: QuestionType.FILL_IN_BLANK, questionText: "_ ION", correctAnswer: "L", explanation: "Lion: Sư tử." },
+            { id: 160, type: QuestionType.FILL_IN_BLANK, questionText: "BE_ IN", correctAnswer: "G", explanation: "Begin: Bắt đầu." },
+            { id: 161, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["I", "much.", "very", "like", "movies"], correctAnswer: "I like movies very much.", explanation: "Tôi rất thích phim." },
+            { id: 162, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["I", "phone", "once", "a week.", "my parents"], correctAnswer: "I phone my parents once a week.", explanation: "Tôi gọi điện cho bố mẹ tuần 1 lần." },
+            { id: 163, type: QuestionType.FILL_IN_BLANK, questionText: "Does she always have lunch _ _ _ _ her friends?", correctAnswer: "with", explanation: "With: Cùng với." },
+            { id: 164, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["her leg.", "on", "has", "Jenny", "a pain"], correctAnswer: "Jenny has a pain on her leg.", explanation: "Jenny bị đau ở chân." },
+            { id: 165, type: QuestionType.MULTIPLE_CHOICE, questionText: "How old is Mrs. Yen? – She is ....", options: ["25 years", "25 years old", "25 old", "25 year old"], correctAnswer: "25 years old", explanation: "Cấu trúc trả lời tuổi." },
+            { id: 166, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["in the afternoon.", "play games", "my housework and", "I", "do"], correctAnswer: "I do my housework and play games in the afternoon.", explanation: "Tôi làm việc nhà và chơi game buổi chiều." },
+            { id: 167, type: QuestionType.FILL_IN_BLANK, questionText: "It’s raining. You must wear a _ _ _ _ _ _ _ _ .", correctAnswer: "raincoat", explanation: "Raincoat: Áo mưa." },
+            { id: 168, type: QuestionType.MULTIPLE_CHOICE, questionText: "They are watching a detective movie ... the cinema.", options: ["on", "in", "at", "of"], correctAnswer: "at", explanation: "At the cinema: Tại rạp chiếu phim." },
+            { id: 169, type: QuestionType.FILL_IN_BLANK, questionText: "What will they do _ _ Children's Day?", correctAnswer: "on", explanation: "On + ngày lễ." },
+            { id: 170, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["country", "come", "cat", "city"], correctAnswer: "city", explanation: "'City' /s/, còn lại /k/." },
+            { id: 171, type: QuestionType.FILL_IN_BLANK, questionText: "What do you do _ _ your free time? - I listen to music.", correctAnswer: "in", explanation: "In your free time." },
+            { id: 172, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["have", "Physics", "We", "on Tuesday", "and Thursday."], correctAnswer: "We have Physics on Tuesday and Thursday.", explanation: "Chúng tôi có môn Vật lý vào thứ 3 và thứ 5." },
+            { id: 173, type: QuestionType.MULTIPLE_CHOICE, questionText: "They cannot play football outside _____ it's rainy.", options: ["because", "why", "without", "with"], correctAnswer: "because", explanation: "Because: Bởi vì." },
+            { id: 174, type: QuestionType.MULTIPLE_CHOICE, questionText: "Listen and tick:", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2013/11/22/635207274505802230_Audio.mp3"), options: ["There is a clock on the school wall.", "There is a knock on the school gate.", "There is a frog on the school wall.", "There is a dog at the school gate."], correctAnswer: "There is a clock on the school wall.", explanation: "Nghe vật thể (clock) và vị trí (wall)." },
+            { id: 175, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["sometimes", "work", "goes to", "on foot.", "He"], correctAnswer: "He sometimes goes to work on foot.", explanation: "Anh ấy thỉnh thoảng đi bộ đi làm." },
+            { id: 176, type: QuestionType.MULTIPLE_CHOICE, questionText: "Where _______ this weekend?", options: ["will you be", "you will be", "were you", "did you do"], correctAnswer: "will you be", explanation: "Câu hỏi tương lai." },
+            { id: 177, type: QuestionType.FILL_IN_BLANK, questionText: "S_ ELF", correctAnswer: "H", explanation: "Shelf: Cái kệ." },
+            { id: 178, type: QuestionType.MULTIPLE_CHOICE, questionText: "They put a big table ... the middle of the room.", options: ["in", "at", "on", "of"], correctAnswer: "in", explanation: "In the middle of." },
+            { id: 179, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the word that has the underlined part pronounced differently:", options: ["late", "grade", "game", "factory"], correctAnswer: "factory", explanation: "'Factory' /æ/, còn lại /eɪ/." },
+            { id: 180, type: QuestionType.FILL_IN_BLANK, questionText: "NUM_ ER", correctAnswer: "B", explanation: "Number: Con số." },
+            { id: 181, type: QuestionType.FILL_IN_BLANK, questionText: "_ TORE", correctAnswer: "S", explanation: "Store: Cửa hàng." },
+            { id: 182, type: QuestionType.FILL_IN_BLANK, questionText: "_ _ _ _ are you doing this afternoon? - I don’t know, but I’d like to go swimming.", correctAnswer: "What", explanation: "What: Cái gì." },
+            { id: 183, type: QuestionType.MULTIPLE_CHOICE, questionText: "I have a … today, it’s very bad.", options: ["sore-throat", "sore", "throatsore", "throat"], correctAnswer: "sore-throat", explanation: "Sore-throat: Đau họng." },
+            { id: 184, type: QuestionType.MULTIPLE_CHOICE, questionText: "The teacher wants … stay here after school.", options: ["that you", "for you", "you to", "you"], correctAnswer: "you to", explanation: "Want someone to V." },
+            { id: 185, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Our teacher", "encourages us", "hard.", "to work", "always"], correctAnswer: "Our teacher always encourages us to work hard.", explanation: "Giáo viên luôn khuyến khích chúng tôi học tập chăm chỉ." },
+            { id: 186, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["street.", "that one-way", "can’t go", "into", "You"], correctAnswer: "You can’t go into that one-way street.", explanation: "Bạn không thể đi vào đường một chiều đó." },
+            { id: 187, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["the last", "you went to?", "was", "When", "birthday party"], correctAnswer: "When was the last birthday party you went to?", explanation: "Bữa tiệc sinh nhật cuối cùng bạn đi là khi nào?" },
+            { id: 188, type: QuestionType.MULTIPLE_CHOICE, questionText: "… flowers are there? - 10 flowers.", options: ["How long", "How many", "How old", "How much"], correctAnswer: "How many", explanation: "How many + số nhiều." },
+            { id: 189, type: QuestionType.MULTIPLE_CHOICE, questionText: "Our school library … hundreds of good books.", options: ["contains", "takes", "gives", "brings"], correctAnswer: "contains", explanation: "Contains: Chứa đựng." },
+            { id: 190, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["a fish", "The boy", "his dinner.", "wanted", "for"], correctAnswer: "The boy wanted a fish for his dinner.", explanation: "Cậu bé muốn ăn cá cho bữa tối." },
+            { id: 191, type: QuestionType.FILL_IN_BLANK, questionText: "I never _ _ swimming on Saturday.", correctAnswer: "go", explanation: "Go swimming." },
+            { id: 192, type: QuestionType.FILL_IN_BLANK, questionText: "CHE_ R", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/Thi_cac_cap/2020-2021/Lop5/Captruong/Audio/03-dt-32.mp3"), correctAnswer: "S", explanation: "Chess: Cờ vua." },
+            { id: 193, type: QuestionType.MULTIPLE_CHOICE, questionText: "He picks up his phone and calls ____ his Mom.", options: ["to", "for", "with", "ø"], correctAnswer: "ø", explanation: "Call someone (không giới từ)." },
+            { id: 194, type: QuestionType.FILL_IN_BLANK, questionText: "_ _ _ 't play with fire. It's dangerous.", correctAnswer: "Don", explanation: "Don't: Đừng." },
+            { id: 195, type: QuestionType.FILL_IN_BLANK, questionText: "I’m hungry. Can I have something to e_ _ ?", correctAnswer: "at", explanation: "Eat: Ăn." },
+            { id: 196, type: QuestionType.FILL_IN_BLANK, questionText: "It takes him 30 minutes to _ _ _ _ every morning.", imageUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2014/11/21/635521680376367748_566X320.jpg"), correctAnswer: "read", explanation: "Read: Đọc." },
+            { id: 197, type: QuestionType.FILL_IN_BLANK, questionText: "TOD_ Y", correctAnswer: "A", explanation: "Today: Hôm nay." },
+            { id: 198, type: QuestionType.FILL_IN_BLANK, questionText: "This car is different _ _ _ _ mine.", correctAnswer: "from", explanation: "Different from: Khác với." },
+            { id: 199, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["to save", "money.", "smoking", "stops", "He"], correctAnswer: "He stops smoking to save money.", explanation: "Anh ấy bỏ thuốc để tiết kiệm tiền." },
+            { id: 200, type: QuestionType.FILL_IN_BLANK, questionText: "I love beauti_ _ _ flowers in their garden.", correctAnswer: "ful", explanation: "Beautiful: Xinh đẹp." },
+        ];
+
+        // --- COMPONENTS ---
+
+        const Button = ({ children, variant = 'primary', size = 'md', className = '', ...props }) => {
+            const baseStyles = "inline-flex items-center justify-center font-bold transition-all rounded-2xl shadow-sm transform active:scale-95 disabled:opacity-50";
+            const variants = {
+                primary: "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200",
+                secondary: "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-200",
+                danger: "bg-rose-500 hover:bg-rose-600 text-white",
+                outline: "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+            };
+            const sizes = { sm: "px-4 py-2 text-sm", md: "px-6 py-3 text-base", lg: "px-8 py-4 text-xl" };
+            return <button className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`} {...props}>{children}</button>;
+        };
+
+        const AudioPlayer = ({ src }) => {
+            const audioRef = useRef(null);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const togglePlay = () => { if (audioRef.current) { if (isPlaying) audioRef.current.pause(); else audioRef.current.play(); setIsPlaying(!isPlaying); } };
+            return (
+                <div className="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <button type="button" onClick={togglePlay} className="w-12 h-12 flex items-center justify-center bg-blue-600 text-white rounded-full hover:bg-blue-700 transition-colors shadow-lg shadow-blue-100">
+                        {isPlaying ? <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg> : <svg className="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>}
+                    </button>
+                    <span className="text-lg font-bold text-slate-600">Nghe câu hỏi</span>
+                    <audio ref={audioRef} src={src} onEnded={() => setIsPlaying(false)} className="hidden" />
+                </div>
+            );
+        };
+
+        const QuestionCard = ({ question, onAnswer, isAnswered, userAnswer }) => {
+            const [inputVal, setInputVal] = useState('');
+            const [selectedParts, setSelectedParts] = useState([]);
+            const [showHint, setShowHint] = useState(false);
+            const [hintText, setHintText] = useState('');
+
+            useEffect(() => { 
+                setInputVal(''); 
+                setSelectedParts([]); 
+                setShowHint(false);
+                setHintText('');
+            }, [question.id]);
+
+            const isCorrect = userAnswer && normalize(userAnswer) === normalize(question.correctAnswer);
+            const handleMCSelect = (opt) => !isAnswered && onAnswer(opt);
+            const handleInputSubmit = (e) => { e.preventDefault(); if (!isAnswered && inputVal.trim()) onAnswer(inputVal.trim()); };
+            const handlePartClick = (part) => { if (!isAnswered) setSelectedParts(prev => prev.includes(part) ? prev.filter(p => p !== part) : [...prev, part]); };
+            const handleRearrangeSubmit = () => !isAnswered && selectedParts.length > 0 && onAnswer(selectedParts.join(' '));
+
+            const generateHint = () => {
+                if (hintText) return;
+                let text = '';
+                if (question.type === QuestionType.MULTIPLE_CHOICE) {
+                    const wrongOptions = question.options?.filter(opt => opt !== question.correctAnswer) || [];
+                    const randomWrong = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
+                    text = `Gợi ý: Đáp án "${randomWrong}" có vẻ không chính xác. Hãy cân nhắc các lựa chọn khác.`;
+                } else if (question.type === QuestionType.FILL_IN_BLANK) {
+                    const answer = question.correctAnswer.trim();
+                    text = `Gợi ý: Từ này cần điền có ${answer.length} chữ cái. Bắt đầu bằng chữ "${answer.charAt(0).toUpperCase()}".`;
+                } else {
+                    const words = question.correctAnswer.split(' ');
+                    text = `Gợi ý: Câu này nên bắt đầu bằng từ "${words[0]}".`;
+                }
+                setHintText(text);
+            };
+
+            return (
+                <div className="w-full max-w-2xl mx-auto mb-10 animate-fade-in">
+                    <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border border-slate-100 p-8 sm:p-12 relative">
+                        <div className="flex justify-between items-center mb-10">
+                            <div className="flex items-center gap-3">
+                                <span className="px-4 py-1.5 bg-blue-50 text-blue-600 rounded-full text-xs font-black uppercase tracking-widest">{question.type.replace(/_/g, ' ')}</span>
+                                {!isAnswered && (
+                                    <button onClick={() => { generateHint(); setShowHint(!showHint); }} className="text-amber-500 font-bold text-sm hover:text-amber-600 flex items-center gap-1 transition-colors">
+                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                                        {showHint ? 'Ẩn Gợi ý' : 'Xem Gợi ý'}
+                                    </button>
+                                )}
+                            </div>
+                            <span className="text-xs font-bold text-slate-300">ID: {question.id}</span>
+                        </div>
+
+                        <div className="space-y-8">
+                            {question.imageUrl && <div className="flex justify-center"><img src={question.imageUrl} className="max-h-60 rounded-3xl shadow-sm border" onError={(e) => e.target.style.display = 'none'} /></div>}
+                            {question.audioUrl && <div className="flex justify-center"><AudioPlayer src={question.audioUrl} /></div>}
+                            
+                            {showHint && !isAnswered && (
+                                <div className="p-6 bg-amber-50 border-2 border-amber-100 rounded-3xl text-base text-amber-800 font-bold animate-bounce-short">
+                                    💡 {hintText}
+                                </div>
+                            )}
+
+                            <h2 className="text-2xl sm:text-3xl font-black text-slate-800 leading-tight text-center">{question.questionText}</h2>
+                            
+                            <div className="space-y-4">
+                                {question.type === QuestionType.MULTIPLE_CHOICE && (
+                                    <div className="grid grid-cols-1 gap-4">
+                                        {question.options?.map((opt, idx) => {
+                                            const isSelected = userAnswer === opt;
+                                            const isCorrectOpt = opt === question.correctAnswer;
+                                            let btnClass = "border-slate-100 hover:border-blue-300 bg-slate-50/50";
+                                            if (isAnswered) {
+                                                if (isCorrectOpt) btnClass = "border-emerald-500 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-100";
+                                                else if (isSelected) btnClass = "border-rose-500 bg-rose-50 text-rose-700";
+                                                else btnClass = "opacity-40 border-transparent bg-slate-50";
+                                            }
+                                            return (
+                                                <button key={idx} onClick={() => handleMCSelect(opt)} disabled={isAnswered} className={`w-full p-6 text-left rounded-3xl border-2 font-black text-xl transition-all flex items-center gap-6 ${btnClass}`}>
+                                                    <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-600 text-white' : 'bg-white text-slate-400'}`}>{String.fromCharCode(65 + idx)}</span>
+                                                    {opt}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                {question.type === QuestionType.FILL_IN_BLANK && (
+                                    <form onSubmit={handleInputSubmit} className="flex flex-col gap-4">
+                                        <input type="text" value={isAnswered ? userAnswer : inputVal} onChange={(e) => setInputVal(e.target.value)} disabled={isAnswered} className={`w-full p-6 rounded-3xl border-4 text-3xl font-black text-center transition-all ${isAnswered ? (isCorrect ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-rose-500 bg-rose-50 text-rose-800') : 'border-slate-100 bg-slate-50 focus:border-blue-500 outline-none focus:bg-white'}`} placeholder="Điền đáp án..." />
+                                        {!isAnswered && <Button type="submit" size="lg" className="w-full">Kiểm tra</Button>}
+                                    </form>
+                                )}
+
+                                {question.type === QuestionType.REARRANGE && (
+                                    <div className="space-y-6">
+                                        <div className="flex flex-wrap justify-center gap-3 p-6 bg-slate-50 rounded-[2.5rem] border-2 border-slate-100 shadow-inner min-h-[100px]">
+                                            {question.rearrangeParts?.map((part, idx) => (
+                                                <button key={idx} onClick={() => handlePartClick(part)} disabled={isAnswered || selectedParts.includes(part)} className={`px-6 py-3 rounded-2xl bg-white border-2 font-black text-lg shadow-sm transition-all active:scale-90 ${selectedParts.includes(part) ? 'opacity-0 pointer-events-none scale-50' : 'hover:border-blue-400'}`}>{part}</button>
+                                            ))}
+                                        </div>
+                                        <div className={`p-8 rounded-[2.5rem] border-4 border-dashed min-h-[120px] flex flex-wrap justify-center gap-4 items-center ${isAnswered ? (isCorrect ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50') : 'border-slate-200 bg-white shadow-lg shadow-slate-100'}`}>
+                                            {selectedParts.length === 0 && !isAnswered && <div className="w-full text-center text-slate-300 font-bold italic opacity-60 text-xl">Chạm các từ để xếp thành câu...</div>}
+                                            {selectedParts.map((part, idx) => <button key={idx} onClick={() => handlePartClick(part)} disabled={isAnswered} className="bg-blue-600 text-white px-5 py-3 rounded-2xl text-lg font-black shadow-md shadow-blue-200">{part}</button>)}
+                                        </div>
+                                        {!isAnswered && <div className="flex justify-center"><Button onClick={handleRearrangeSubmit} disabled={selectedParts.length === 0} size="lg" className="px-16 py-5">Xác nhận câu</Button></div>}
+                                    </div>
+                                )}
+                            </div>
+
+                            {isAnswered && (
+                                <div className={`mt-10 p-8 rounded-[2.5rem] border-l-8 animate-fade-in ${isCorrect ? 'bg-emerald-50 border-emerald-500' : 'bg-rose-50 border-rose-500'}`}>
+                                    <div className="font-black text-lg uppercase mb-3 flex items-center gap-2">
+                                        {isCorrect ? '✨ TUYỆT VỜI!' : '❌ CHƯA CHÍNH XÁC'}
+                                    </div>
+                                    {!isCorrect && <div className="mb-6 font-black text-2xl text-rose-800">Đáp án: <span className="text-emerald-600">{question.correctAnswer}</span></div>}
+                                    <div className="p-6 bg-white/60 rounded-3xl text-lg font-bold text-slate-700 leading-relaxed shadow-sm">
+                                        <span className="text-blue-600 block text-sm font-black uppercase mb-2 tracking-widest">GIẢI THÍCH CHI TIẾT</span>
+                                        {question.explanation}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- NAVIGATION COMPONENTS ---
+
+        const App = () => {
+            const [gameState, setGameState] = useState(GameState.START);
+            const [userName, setUserName] = useState('');
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [userAnswers, setUserAnswers] = useState([]);
+            const [showGrid, setShowGrid] = useState(false);
+
+            const handleStart = (name) => { setUserName(name); startSession(QUIZ_DATA); };
+            const startSession = (questions) => { setCurrentIndex(0); setUserAnswers([]); setGameState(GameState.PLAYING); };
+            
+            const handleAnswer = (response) => {
+                const q = QUIZ_DATA[currentIndex];
+                const isCorrect = normalize(response) === normalize(q.correctAnswer);
+                setUserAnswers(prev => [...prev.filter(a => a.questionId !== q.id), { questionId: q.id, userResponse: response, isCorrect }]);
+            };
+
+            const handleNext = () => currentIndex < QUIZ_DATA.length - 1 && setCurrentIndex(prev => prev + 1);
+            const handlePrev = () => currentIndex > 0 && setCurrentIndex(prev => prev - 1);
+            const handleFinish = () => setGameState(GameState.FINISHED);
+            
+            const handleRetryWrong = () => {
+                const wrongIds = userAnswers.filter(a => !a.isCorrect).map(a => a.questionId);
+                const wrongQuestions = QUIZ_DATA.filter(q => wrongIds.includes(q.id));
+                // For simplicity in this compact view, we just restart or show results
+                setGameState(GameState.START);
+            };
+
+            if (gameState === GameState.START) return (
+                <div className="min-h-screen flex items-center justify-center bg-blue-600 p-6 relative overflow-hidden">
+                    <div className="absolute top-[-10%] right-[-10%] w-60 h-60 bg-white/10 rounded-full blur-3xl"></div>
+                    <div className="absolute bottom-[-10%] left-[-10%] w-80 h-80 bg-blue-400/20 rounded-full blur-3xl"></div>
+                    <div className="bg-white rounded-[3.5rem] shadow-2xl p-12 sm:p-20 max-w-sm w-full text-center animate-slide-up relative z-10">
+                        <div className="text-7xl mb-8">🏆</div>
+                        <h1 className="text-5xl font-black text-slate-800 mb-2">IOE K5</h1>
+                        <p className="text-blue-500 font-black text-base uppercase tracking-widest mb-10">Đề luyện tập số 06</p>
+                        <form onSubmit={(e) => { e.preventDefault(); if (userName.trim()) handleStart(userName.trim()); }} className="space-y-8">
+                            <input type="text" value={userName} onChange={(e) => setUserName(e.target.value)} placeholder="Nhập tên của bạn..." className="w-full p-6 rounded-3xl bg-slate-50 border-4 border-slate-100 focus:border-blue-500 text-2xl font-black text-center outline-none transition-all" required />
+                            <Button type="submit" className="w-full py-6 rounded-3xl text-2xl shadow-xl shadow-blue-200" disabled={!userName.trim()}>Vào thi ngay</Button>
+                        </form>
+                    </div>
+                </div>
+            );
+
+            if (gameState === GameState.FINISHED) {
+                const correctCount = userAnswers.filter(a => a.isCorrect).length;
+                return (
+                    <div className="min-h-screen flex flex-col items-center justify-center p-6 animate-fade-in bg-slate-50">
+                        <div className="bg-white rounded-[4rem] shadow-2xl p-12 sm:p-24 max-w-md w-full text-center">
+                            <div className="text-7xl mb-8">🎉</div>
+                            <h2 className="text-4xl font-black text-slate-800 mb-4">Kết thúc!</h2>
+                            <p className="text-slate-500 font-bold text-xl mb-10">Chúc mừng, <b>{userName}</b></p>
+                            <div className="text-7xl font-black text-blue-600 mb-12">{correctCount * 10} <span className="text-2xl text-slate-400 uppercase font-black">điểm</span></div>
+                            <div className="grid grid-cols-2 gap-8 mb-12">
+                                <div className="bg-emerald-50 p-8 rounded-[2.5rem] border-2 border-emerald-100 shadow-sm"><div className="text-4xl font-black text-emerald-600">{correctCount}</div><div className="text-sm uppercase text-slate-500 font-black tracking-widest mt-1">Đúng</div></div>
+                                <div className="bg-rose-50 p-8 rounded-[2.5rem] border-2 border-rose-100 shadow-sm"><div className="text-4xl font-black text-rose-600">{QUIZ_DATA.length - correctCount}</div><div className="text-sm uppercase text-slate-500 font-black tracking-widest mt-1">Sai</div></div>
+                            </div>
+                            <Button onClick={() => setGameState(GameState.START)} className="w-full py-6 rounded-3xl text-xl">Làm lại bài khác</Button>
+                        </div>
+                    </div>
+                );
+            }
+
+            const currentQ = QUIZ_DATA[currentIndex];
+            const answer = userAnswers.find(a => a.questionId === currentQ.id);
+            const isAnswered = !!answer;
+            const currentScore = userAnswers.filter(a => a.isCorrect).length * 10;
+
+            return (
+                <div className="min-h-screen pb-32">
+                    {/* Compact Fixed Header */}
+                    <div className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-100 p-5 flex items-center justify-between shadow-sm">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-blue-600 text-white flex items-center justify-center rounded-2xl font-black text-2xl shadow-lg shadow-blue-100">{userName[0].toUpperCase()}</div>
+                            <div className="flex flex-col"><span className="text-[10px] font-black text-slate-300 uppercase leading-none">Thí sinh</span><span className="font-black text-slate-700 text-lg truncate max-w-[120px]">{userName}</span></div>
+                        </div>
+                        <div className="flex flex-col items-center">
+                            <span className="text-[10px] font-black text-slate-300 uppercase leading-none mb-1">Điểm hiện tại</span>
+                            <span className="text-3xl font-black text-emerald-600">{currentScore}</span>
+                        </div>
+                        <div className="flex items-center gap-5">
+                            <div className="flex flex-col items-end mr-2">
+                                <span className="text-[10px] font-black text-slate-300 uppercase leading-none mb-1">Tiến độ</span>
+                                <span className="font-black text-blue-600 text-2xl leading-none">{currentIndex + 1}<span className="text-slate-200 text-sm">/{QUIZ_DATA.length}</span></span>
+                            </div>
+                            <button onClick={() => setShowGrid(true)} className="p-4 bg-slate-100 rounded-2xl hover:bg-slate-200 text-slate-500 transition-all active:scale-90"><svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="3" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                        </div>
+                    </div>
+
+                    <div className="w-full bg-slate-200 h-1.5 relative overflow-hidden"><div className="bg-blue-600 h-full transition-all duration-700 ease-out" style={{ width: `${((currentIndex + 1) / QUIZ_DATA.length) * 100}%` }}></div></div>
+
+                    <div className="pt-12 px-6">
+                        <QuestionCard question={currentQ} onAnswer={handleAnswer} isAnswered={isAnswered} userAnswer={answer?.userResponse} />
+                    </div>
+                    
+                    {/* Bottom Floating Nav */}
+                    <div className="fixed bottom-0 inset-x-0 bg-white/90 backdrop-blur-xl border-t border-slate-100 p-6 flex items-center justify-between gap-8 z-30 shadow-2xl">
+                        <Button onClick={handlePrev} variant="outline" disabled={currentIndex === 0} className="w-24 h-16 rounded-[2rem] shadow-none text-2xl">←</Button>
+                        <div className="flex-1 flex justify-center">
+                            {isAnswered ? (
+                                currentIndex < QUIZ_DATA.length - 1 ? <Button onClick={handleNext} className="w-full max-w-md py-5 rounded-[2rem] text-2xl animate-bounce-short">Câu kế tiếp →</Button> : <Button onClick={handleFinish} variant="secondary" className="w-full max-w-md py-5 rounded-[2rem] text-2xl">Nộp bài thi</Button>
+                            ) : <div className="text-slate-300 font-black text-sm uppercase tracking-[0.2em] animate-pulse">Đang đợi bạn trả lời...</div>}
+                        </div>
+                        <Button onClick={handleNext} variant="outline" disabled={currentIndex === QUIZ_DATA.length - 1} className={`w-24 h-16 rounded-[2rem] shadow-none text-2xl ${isAnswered ? 'opacity-0 pointer-events-none' : ''}`}>→</Button>
+                    </div>
+
+                    {/* Question Grid Modal */}
+                    {showGrid && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-fade-in" onClick={() => setShowGrid(false)}>
+                            <div className="bg-white rounded-t-[3rem] sm:rounded-[4rem] w-full max-w-2xl p-10 max-h-[85vh] overflow-hidden flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+                                <div className="flex justify-between items-center mb-10">
+                                    <h2 className="text-3xl font-black">Bản đồ câu hỏi</h2>
+                                    <button onClick={() => setShowGrid(false)} className="p-4 bg-slate-100 rounded-full hover:bg-slate-200 transition-all">✕</button>
+                                </div>
+                                <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                                    <div className="grid grid-cols-5 sm:grid-cols-8 gap-4">
+                                        {QUIZ_DATA.map((q, idx) => {
+                                            const ans = userAnswers.find(a => a.questionId === q.id);
+                                            let colorStyle = "bg-slate-50 text-slate-300 border-slate-100";
+                                            if (idx === currentIndex) colorStyle = "ring-4 ring-blue-500 border-blue-600 text-blue-700 bg-white scale-110 z-10 shadow-lg";
+                                            else if (ans) colorStyle = ans.isCorrect ? "bg-emerald-500 text-white border-emerald-600" : "bg-rose-500 text-white border-rose-600";
+                                            return <button key={q.id} onClick={() => { setCurrentIndex(idx); setShowGrid(false); }} className={`h-14 w-14 rounded-2xl font-black text-sm border-2 transition-all ${colorStyle}`}>{idx + 1}</button>;
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
